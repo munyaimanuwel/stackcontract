@@ -50,7 +50,20 @@ stackcontract validate [--contract PATH] [--profile NAME]* [--env-example PATH] 
 stackcontract version
 ```
 
-Finding codes: `SVC_MISSING`, `ENV_REQUIRED_MISSING`, `ENV_OPTIONAL_MISSING`, `ENV_EXAMPLE_UNKNOWN`, `CONFIG_PATH_MISSING`, `CONFIG_PATH_OPTIONAL_MISSING`, `CONFIG_PARSE`, `COMPOSE_PARSE`, `CONTRACT_INVALID`, `PROFILE_UNKNOWN`.
+Finding codes: `SVC_MISSING`, `ENV_REQUIRED_MISSING`, `ENV_OPTIONAL_MISSING`, `ENV_EXAMPLE_UNKNOWN`, `CONFIG_PATH_MISSING`, `CONFIG_PATH_OPTIONAL_MISSING`, `CONFIG_PARSE`, `COMPOSE_PARSE`, `CONTRACT_INVALID`, `PROFILE_UNKNOWN`, `OPTIONS_KEY_MISSING`, `OPTIONS_KEY_OPTIONAL_MISSING`, `OPTIONS_ASSEMBLY_MISSING`, `OPTIONS_REFLECTION`.
+
+## Options keys
+
+`init --options MyApp.dll` reflects your `*Options` types and records each binding key under `rules.options`. `validate` then requires every one of those keys to resolve from appsettings, `.env.example`, or the local env file.
+
+```
+stackcontract init --options ./bin/Release/net8.0/MyApp.dll
+stackcontract validate --strict
+```
+
+Keys follow the ASP.NET Core convention — `DatabaseOptions.ConnectionString` becomes `Database__ConnectionString`, nested sections add another `__` segment. A declared assembly is re-reflected on every `validate`, so renaming or deleting a property surfaces as a finding rather than drifting silently.
+
+A missing or unloadable assembly reports `OPTIONS_ASSEMBLY_MISSING` / `OPTIONS_REFLECTION` as **warnings** — non-strict `validate` stays green, while `--strict` fails unless `severity.options_reflection: info` is configured. Set `severity.missing_options_required` / `missing_options_optional` / `options_reflection` to change that.
 
 Local `.env` and appsettings are checked for **key/path presence only** — values never appear in text or JSON reports.
 
@@ -60,7 +73,16 @@ Local `.env` and appsettings are checked for **key/path presence only** — valu
 
 ## GitHub Action
 
-See [`action/action.yml`](action/action.yml) — packs/installs the tool and runs `validate --strict`.
+See [`action/action.yml`](action/action.yml) — installs the published `stackcontract` tool via `dotnet tool` into an isolated runner temp path and runs `validate`.
+
+```yaml
+- uses: munyaimanuwel/stackcontract/action@v0.1.3
+  with:
+    contract: stackcontract.yml
+    strict: 'true'
+    environment: Development
+    version: '0.1.3'
+```
 
 ## Sponsors / Pro
 

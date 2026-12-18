@@ -9,6 +9,10 @@ tool-install/
 .idea/
 TestResults/
 release/
+# Note: test/StackContract.Tests/Fixtures/override/.env is intentionally tracked as a test fixture.
 .env
+.env.local
+.env.*.local
+appsettings.Local.json
 docs/PUBLICIZE-CHECKLIST.md
 /.commandcode/taste

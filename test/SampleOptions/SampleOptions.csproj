@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Test-only assembly. ContractValidator reflects these Options types over a real compiled
+    DLL, which is the only way to prove the rules.options path works end to end.
+  -->
+  <PropertyGroup>
+    <AssemblyName>SampleOptions</AssemblyName>
+    <RootNamespace>SampleOptions</RootNamespace>
+  </PropertyGroup>
+
+</Project>

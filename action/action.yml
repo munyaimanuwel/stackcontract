@@ -13,29 +13,89 @@ inputs:
     description: Working directory
     required: false
     default: '.'
+  version:
+    description: Exact stackcontract tool version to install (empty for latest)
+    required: false
+    default: ''
+  environment:
+    description: Environment name for appsettings.{Environment}.json
+    required: false
+    default: ''
+  profile:
+    description: Comma-separated compose profile(s) to activate
+    required: false
+    default: ''
+  env-example:
+    description: Override path to .env.example
+    required: false
+    default: ''
+  env-local:
+    description: Override path to local .env file
+    required: false
+    default: ''
+  source:
+    description: Optional NuGet package source (explicit opt-in)
+    required: false
+    default: ''
 runs:
   using: composite
   steps:
     - name: Setup .NET
-      uses: actions/setup-dotnet@v4
+      uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
       with:
         dotnet-version: '8.0.x'
     - name: Install stackcontract tool
       shell: bash
       working-directory: ${{ inputs.working-directory }}
+      env:
+        INPUT_VERSION: ${{ inputs.version }}
+        INPUT_SOURCE: ${{ inputs.source }}
       run: |
         set -euo pipefail
-        if [ -d nupkg ]; then
-          dotnet tool install --add-source ./nupkg -g stackcontract
-        else
-          dotnet tool install -g stackcontract
+        TOOL_DIR="${RUNNER_TEMP:?RUNNER_TEMP is not set}/stackcontract-tools"
+        rm -rf "$TOOL_DIR"
+        INSTALL_ARGS=(tool install --tool-path "$TOOL_DIR" stackcontract)
+        if [ -n "$INPUT_VERSION" ]; then
+          INSTALL_ARGS+=(--version "$INPUT_VERSION")
         fi
-
-        echo "$HOME/.dotnet/tools" >> "$GITHUB_PATH"
+        if [ -n "$INPUT_SOURCE" ]; then
+          INSTALL_ARGS+=(--add-source "$INPUT_SOURCE")
+        fi
+        dotnet "${INSTALL_ARGS[@]}"
     - name: Validate
       shell: bash
       working-directory: ${{ inputs.working-directory }}
+      env:
+        INPUT_CONTRACT: ${{ inputs.contract }}
+        INPUT_STRICT: ${{ inputs.strict }}
+        INPUT_ENVIRONMENT: ${{ inputs.environment }}
+        INPUT_PROFILE: ${{ inputs.profile }}
+        INPUT_ENV_EXAMPLE: ${{ inputs.env-example }}
+        INPUT_ENV_LOCAL: ${{ inputs.env-local }}
       run: |
-        ARGS=(validate --contract "${{ inputs.contract }}")
-        if [ "${{ inputs.strict }}" = "true" ]; then ARGS+=(--strict); fi
-        stackcontract "${ARGS[@]}"
+        set -euo pipefail
+        TOOL_DIR="${RUNNER_TEMP:?RUNNER_TEMP is not set}/stackcontract-tools"
+        ARGS=(validate --contract "$INPUT_CONTRACT")
+        if [ "$INPUT_STRICT" = "true" ]; then
+          ARGS+=(--strict)
+        fi
+        if [ -n "$INPUT_ENVIRONMENT" ]; then
+          ARGS+=(--environment "$INPUT_ENVIRONMENT")
+        fi
+        if [ -n "$INPUT_PROFILE" ]; then
+          IFS=',' read -r -a PROFILES <<< "$INPUT_PROFILE"
+          for p in "${PROFILES[@]}"; do
+            p="${p#"${p%%[![:space:]]*}"}"
+            p="${p%"${p##*[![:space:]]}"}"
+            if [ -n "$p" ]; then
+              ARGS+=(--profile "$p")
+            fi
+          done
+        fi
+        if [ -n "$INPUT_ENV_EXAMPLE" ]; then
+          ARGS+=(--env-example "$INPUT_ENV_EXAMPLE")
+        fi
+        if [ -n "$INPUT_ENV_LOCAL" ]; then
+          ARGS+=(--env-local "$INPUT_ENV_LOCAL")
+        fi
+        "$TOOL_DIR/stackcontract" "${ARGS[@]}"

@@ -1,0 +1,29 @@
+<Project>
+
+  <!--
+    Single source of truth for shared build metadata.
+    Bump StackContractVersion ONCE here; every project follows.
+    Do not re-add Version/Authors/RepositoryUrl/etc. to individual csproj files.
+  -->
+  <PropertyGroup>
+    <StackContractVersion>0.1.3</StackContractVersion>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <Authors>Manuwel Munyai</Authors>
+    <Company>Munyai Tech</Company>
+    <Copyright>Copyright (c) $([System.DateTime]::Now.Year) Manuwel Munyai</Copyright>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <RepositoryUrl>https://github.com/munyaimanuwel/stackcontract</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageProjectUrl>https://github.com/munyaimanuwel/stackcontract</PackageProjectUrl>
+    <Version>$(StackContractVersion)</Version>
+    <!-- Only Cli and AspNetCore opt into packing; the rest stay non-packable. -->
+    <IsPackable>false</IsPackable>
+    <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
+  </PropertyGroup>
+
+</Project>

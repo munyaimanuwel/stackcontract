@@ -1,6 +1,6 @@
 # StackContract.AspNetCore
 
-Fails ASP.NET Core host start when required configuration keys are missing. Complements `ValidateOnStart`; it does not replace the `stackcontract` CLI.
+Fails ASP.NET Core host startup before Kestrel starts when required configuration keys are missing. Complements `ValidateOnStart`; it does not replace the `stackcontract` CLI.
 
 ## Install
 
@@ -10,19 +10,23 @@ dotnet add package StackContract.AspNetCore
 
 ## Usage
 
+Register via `IServiceCollection.AddStackContractKeyCheck` or `IHostBuilder.UseStackContractKeyCheck` (multiple calls accumulate):
+
 ```csharp
 using StackContract.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
-builder.Host.UseStackContractKeyCheck(new[]
+builder.Services.AddStackContractKeyCheck(new[]
 {
-    "ConnectionStrings__Default",
+    "ConnectionStrings:Default",
+    "ConnectionStrings__ReadOnly",
     "ASPNETCORE_ENVIRONMENT"
 });
+// Or: builder.Host.UseStackContractKeyCheck(new[] { "ConnectionStrings__Default" });
 var app = builder.Build();
 ```
 
-On start, missing or blank keys throw `InvalidOperationException` and log `ENV_REQUIRED_MISSING`. Disable with `opts => opts.Enabled = false`.
+Both `:` and `__` key formats are supported (including nested sections and collections). Validation runs during `IHostedLifecycleService.StartingAsync` — before Kestrel and other hosted services start — logging `ENV_REQUIRED_MISSING` and throwing `InvalidOperationException` for missing or whitespace-only keys. Disable a registration with `opts => opts.Enabled = false`.
 
 The CLI (`dotnet tool install -g stackcontract`) still checks Compose services and env files in CI. This package only checks **process configuration** at host start.
 

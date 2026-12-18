@@ -58,6 +58,12 @@ public sealed class OptionsRules
 {
     public List<string> Assemblies { get; set; } = new();
     public List<string> Types { get; set; } = new();
+
+    /// <summary>Options-binding keys the app cannot start without (e.g. <c>ConnectionStrings__Default</c>).</summary>
+    public List<string> Required { get; set; } = new();
+
+    /// <summary>Options-binding keys that should resolve but do not block startup.</summary>
+    public List<string> Optional { get; set; } = new();
 }
 
 public sealed class SeveritySection
@@ -68,4 +74,7 @@ public sealed class SeveritySection
     public string UnknownEnvInExample { get; set; } = "warn";
     public string MissingConfigRequired { get; set; } = "error";
     public string MissingConfigOptional { get; set; } = "warn";
+    public string MissingOptionsRequired { get; set; } = "error";
+    public string MissingOptionsOptional { get; set; } = "warn";
+    public string OptionsReflection { get; set; } = "warn";
 }

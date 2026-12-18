@@ -1,14 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <Nullable>enable</Nullable>
-
-    <IsPackable>false</IsPackable>
-    <IsTestProject>true</IsTestProject>
     <RootNamespace>StackContract.Tests</RootNamespace>
     <AssemblyName>StackContract.Tests</AssemblyName>
+    <IsTestProject>true</IsTestProject>
   </PropertyGroup>
 
   <ItemGroup>
@@ -24,16 +19,15 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\StackContract.Core\StackContract.Core.csproj" />
-    <ProjectReference Include="..\..\src\StackContract.Compose\StackContract.Compose.csproj" />
-    <ProjectReference Include="..\..\src\StackContract.Env\StackContract.Env.csproj" />
-    <ProjectReference Include="..\..\src\StackContract.AppSettings\StackContract.AppSettings.csproj" />
-    <ProjectReference Include="..\..\src\StackContract.Options\StackContract.Options.csproj" />
     <ProjectReference Include="..\..\src\StackContract.Engine\StackContract.Engine.csproj" />
     <ProjectReference Include="..\..\src\StackContract.Cli\StackContract.Cli.csproj" />
     <ProjectReference Include="..\..\src\StackContract.AspNetCore\StackContract.AspNetCore.csproj" />
+    <!-- Referenced (not just built) so SampleOptions.dll is copied next to the test binary. -->
+    <ProjectReference Include="..\SampleOptions\SampleOptions.csproj" />
   </ItemGroup>
 
   <ItemGroup>
-    <None Include="Fixtures/**/*" CopyToOutputDirectory="PreserveNewest" LinkBase="Fixtures" />
+    <None Include="Fixtures\**\*" CopyToOutputDirectory="PreserveNewest" LinkBase="Fixtures" />
   </ItemGroup>
+
 </Project>

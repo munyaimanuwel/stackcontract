@@ -1,47 +1,31 @@
 <Project Sdk="Microsoft.NET.Sdk">
+
   <ItemGroup>
-    <ProjectReference Include="..\StackContract.Core\StackContract.Core.csproj">
-      <PrivateAssets>all</PrivateAssets>
-    </ProjectReference>
+    <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" Version="8.0.0" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="8.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" Version="8.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="8.0.0" />
   </ItemGroup>
-  <ItemGroup>
-    <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" Version="10.0.11" />
-    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.11" />
-    <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" Version="10.0.11" />
-    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.11" />
-    <PackageReference Include="Microsoft.Extensions.Options" Version="10.0.11" />
-  </ItemGroup>
+
   <ItemGroup>
     <None Include="README.md" Pack="true" PackagePath="README.md" />
   </ItemGroup>
+
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <Nullable>enable</Nullable>
+    <IsPackable>true</IsPackable>
     <PackageId>StackContract.AspNetCore</PackageId>
     <RootNamespace>StackContract.AspNetCore</RootNamespace>
     <AssemblyName>StackContract.AspNetCore</AssemblyName>
-    <Version>0.1.2</Version>
-    <Authors>Manuwel Munyai</Authors>
-    <PackageLicenseExpression>MIT</PackageLicenseExpression>
-    <RepositoryUrl>https://github.com/munyaimanuwel/stackcontract</RepositoryUrl>
-    <PackageProjectUrl>https://github.com/munyaimanuwel/stackcontract</PackageProjectUrl>
     <PackageTags>dotnet;aspnetcore;configuration;options;hosting;stackcontract</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
-    <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
-    <TargetsForTfmSpecificBuildOutput>$(TargetsForTfmSpecificBuildOutput);IncludeReferencedProjectsInPackage</TargetsForTfmSpecificBuildOutput>
     <Description>ASP.NET Core host check that fails startup when required configuration keys are missing.
 
-Call `IHostBuilder.UseStackContractKeyCheck` with the keys your app must have (for example ConnectionStrings__Default). A hosted service reads IConfiguration at StartAsync; missing or whitespace-only values log ENV_REQUIRED_MISSING and throw InvalidOperationException so the process does not stay up half-configured. Complements Microsoft.Extensions.Options.ValidateOnStart — it checks key presence, not options binding.
+Call `IHostBuilder.UseStackContractKeyCheck` or `IServiceCollection.AddStackContractKeyCheck` with the keys your app must have (supports both `:` and `__` hierarchy separators, for example `ConnectionStrings:Default` or `ConnectionStrings__Default`). An `IHostedLifecycleService` reads `IConfiguration` at `StartingAsync` — before Kestrel and other hosted services start; missing or whitespace-only values log `ENV_REQUIRED_MISSING` and throw `InvalidOperationException` so the process does not stay up half-configured. Complements `Microsoft.Extensions.Options.ValidateOnStart` — it checks key presence, not options binding.
 
-This package does not read Docker Compose or .env files. Use the `stackcontract` global tool in CI for compose/env/appsettings contracts. Internals (StackContract.Core) are bundled; you do not need a separate Core package.
+This package does not read Docker Compose or .env files. Use the `stackcontract` global tool in CI for compose/env/appsettings contracts.
 
 MIT licensed. Not affiliated with Docker, Inc. Repo: https://github.com/munyaimanuwel/stackcontract</Description>
-    <PackageReleaseNotes>0.1.2: Align version with CLI appsettings engine release. Bundles StackContract.Core; use stackcontract CLI for compose/appsettings contract checks in CI.</PackageReleaseNotes>
+    <PackageReleaseNotes>0.1.3: Remove StackContract.Core bundle, lower Microsoft.Extensions.*.Abstractions to 8.0.0 for .NET 8/9/10 compatibility, add IServiceCollection.AddStackContractKeyCheck with multi-call accumulation, normalize __ and : key lookups (including sections/collections), and run early in IHostedLifecycleService.StartingAsync before Kestrel starts.</PackageReleaseNotes>
   </PropertyGroup>
-  <Target Name="IncludeReferencedProjectsInPackage" DependsOnTargets="BuildOnlySettings;ResolveReferences">
-    <ItemGroup>
-      <BuildOutputInPackage Include="@(ReferenceCopyLocalPaths->WithMetadataValue('ReferenceSourceTarget', 'ProjectReference'))" />
-    </ItemGroup>
-  </Target>
+
 </Project>

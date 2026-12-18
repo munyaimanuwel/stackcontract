@@ -1,6 +1,22 @@
 services:
   api:
+    # Dev/example local image name (not published to a registry).
     image: aspnet-compose-sample:local
+    ports:
+      - "8080:8080"
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 256M
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
-      - ConnectionStrings__Default=
+      - ConnectionStrings__Default=${ConnectionStrings__Default:?set in .env}

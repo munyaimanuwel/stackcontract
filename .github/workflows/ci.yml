@@ -7,7 +7,7 @@ on:
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
   contents: read
@@ -15,9 +15,32 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
         with:
           dotnet-version: '8.0.x'
-      - run: dotnet test StackContract.sln -c Release --nologo
+      - name: Cache NuGet packages
+        uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+        with:
+          path: ~/.nuget/packages
+          key: ${{ runner.os }}-nuget-${{ hashFiles('**/*.csproj', 'Directory.Build.props') }}
+          restore-keys: |
+            ${{ runner.os }}-nuget-
+      - name: Build and test
+        run: dotnet test StackContract.sln -c Release --nologo --logger "trx;LogFileName=test-results.trx"
+      - name: Upload test results on failure
+        if: failure()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: test-results
+          path: '**/TestResults/*.trx'
+          if-no-files-found: ignore
+      - name: Smoke-test pack and sample validation
+        run: |
+          set -euo pipefail
+          dotnet pack src/StackContract.Cli/StackContract.Cli.csproj -c Release --no-build -o ./nupkg-ci --nologo
+          dotnet pack src/StackContract.AspNetCore/StackContract.AspNetCore.csproj -c Release --no-build -o ./nupkg-ci --nologo
+          dotnet run --project src/StackContract.Cli -c Release --no-build -- validate --contract samples/aspnet-compose/stackcontract.yml --strict
+          dotnet run --project src/StackContract.Cli -c Release --no-build -- validate --contract samples/aspnet-appsettings/stackcontract.yml --environment Development --strict

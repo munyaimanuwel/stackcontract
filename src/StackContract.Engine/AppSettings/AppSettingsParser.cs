@@ -4,6 +4,12 @@ namespace StackContract.AppSettings;
 
 public static class AppSettingsParser
 {
+    private static readonly JsonDocumentOptions JsonOptions = new()
+    {
+        CommentHandling = JsonCommentHandling.Skip,
+        AllowTrailingCommas = true
+    };
+
     public static AppSettingsFile ParseFile(string path)
     {
         if (!File.Exists(path)) return new AppSettingsFile();
@@ -13,7 +19,7 @@ public static class AppSettingsParser
     public static AppSettingsFile Parse(string json)
     {
         var file = new AppSettingsFile();
-        using var doc = JsonDocument.Parse(json);
+        using var doc = JsonDocument.Parse(json, JsonOptions);
         Walk(doc.RootElement, string.Empty, file.Paths);
         return file;
     }
