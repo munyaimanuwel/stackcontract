@@ -10,45 +10,48 @@ public static class AppSettingsParser
         AllowTrailingCommas = true
     };
 
-    public static AppSettingsFile ParseFile(string path)
+    /// <summary>Parses a file, layering it over <paramref name="baseFile"/> when one is given.</summary>
+    public static AppSettingsFile ParseFile(string path, AppSettingsFile? baseFile = null)
     {
-        if (!File.Exists(path)) return new AppSettingsFile();
-        return Parse(File.ReadAllText(path));
+        if (!File.Exists(path)) return baseFile ?? new AppSettingsFile();
+        return Parse(File.ReadAllText(path), baseFile);
     }
 
-    public static AppSettingsFile Parse(string json)
+    /// <summary>Parses JSON, layering it over <paramref name="baseFile"/> when one is given.</summary>
+    public static AppSettingsFile Parse(string json, AppSettingsFile? baseFile = null)
     {
-        var file = new AppSettingsFile();
+        var file = baseFile ?? new AppSettingsFile();
         using var doc = JsonDocument.Parse(json, JsonOptions);
-        Walk(doc.RootElement, string.Empty, file.Paths);
+        Walk(doc.RootElement, string.Empty, file);
         return file;
     }
 
-    /// <summary>Presence-only union; later files add paths, they never remove them.</summary>
-    public static AppSettingsFile Merge(params AppSettingsFile[] files)
+    private static void Walk(JsonElement element, string prefix, AppSettingsFile file)
     {
-        var merged = new AppSettingsFile();
-        foreach (var file in files)
-            foreach (var path in file.Paths)
-                merged.Paths.Add(path);
-        return merged;
-    }
-
-    private static void Walk(JsonElement element, string prefix, HashSet<string> paths)
-    {
-        if (element.ValueKind != JsonValueKind.Object)
+        if (element.ValueKind == JsonValueKind.Object && element.EnumerateObject().Any())
         {
-            if (prefix.Length > 0 && HasNonEmptyValue(element)) paths.Add(prefix);
+            foreach (var property in element.EnumerateObject())
+                Walk(property.Value, prefix.Length == 0 ? property.Name : prefix + ":" + property.Name, file);
             return;
         }
 
-        foreach (var property in element.EnumerateObject())
+        if (prefix.Length == 0) return;
+
+        if (HasNonEmptyValue(element))
         {
-            var path = prefix.Length == 0 ? property.Name : prefix + ":" + property.Name;
-            if (property.Value.ValueKind == JsonValueKind.Object)
-                Walk(property.Value, path, paths);
-            else if (HasNonEmptyValue(property.Value))
-                paths.Add(path);
+            file.Paths.Add(prefix);
+            file.BlankPaths.Remove(prefix);
+        }
+        else if (element.ValueKind is JsonValueKind.String or JsonValueKind.Null)
+        {
+            // Like .NET configuration, a later blank value replaces an earlier one.
+            file.Paths.Remove(prefix);
+            file.BlankPaths.Add(prefix);
+        }
+        else if (!file.Paths.Contains(prefix))
+        {
+            // An empty list or object does not clear entries from an earlier file.
+            file.BlankPaths.Add(prefix);
         }
     }
 

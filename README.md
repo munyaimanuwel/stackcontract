@@ -16,6 +16,15 @@ MIT licensed. Open-core: the engine stays free forever with **zero network** in 
 - Contract file: `composecontract.yml` → `stackcontract.yml` (legacy `composecontract.yml` still accepted as a deprecated alias when the new default is missing)
 - Packages / namespaces: `ComposeContract.*` → `StackContract.*`
 
+## Upgrading to 0.2.0
+
+Checks are stricter, so an existing contract may need a small fix:
+
+- Unknown keys and unknown severity names in `stackcontract.yml` are errors (exit `2`).
+- If `project.override` is set, that file must exist.
+- `rules.config` paths must hold a non-empty value. An environment file that blanks a value counts as missing.
+- `rules.options` includes enum properties whose type comes from another library.
+
 ## 5-minute path (appsettings, no Docker)
 
 ```bash
@@ -54,7 +63,7 @@ Finding codes: `SVC_MISSING`, `ENV_REQUIRED_MISSING`, `ENV_OPTIONAL_MISSING`, `E
 
 ## Options keys
 
-`init --options MyApp.dll` reflects your `*Options` types and records each binding key under `rules.options`. `validate` then requires every one of those keys to resolve from appsettings, `.env.example`, or the local env file.
+`init --options MyApp.dll` reflects your `*Options` types and records each binding key under `rules.options`. `validate` then requires every one of those keys to resolve from appsettings, `.env.example`, or the local env file. An empty list or string counts as present.
 
 ```
 stackcontract init --options ./bin/Release/net8.0/MyApp.dll
@@ -65,7 +74,7 @@ Keys follow the ASP.NET Core convention — `DatabaseOptions.ConnectionString` b
 
 A missing or unloadable assembly reports `OPTIONS_ASSEMBLY_MISSING` / `OPTIONS_REFLECTION` as **warnings** — non-strict `validate` stays green, while `--strict` fails unless `severity.options_reflection: info` is configured. Set `severity.missing_options_required` / `missing_options_optional` / `options_reflection` to change that.
 
-Local `.env` and appsettings are checked for **key/path presence only** — values never appear in text or JSON reports.
+Local `.env` files are checked for **key presence only**. `rules.config` paths must also be non-empty. Values never appear in text or JSON reports.
 
 ## AspNetCore
 
@@ -76,12 +85,12 @@ Local `.env` and appsettings are checked for **key/path presence only** — valu
 See [`action/action.yml`](action/action.yml) — installs the published `stackcontract` tool via `dotnet tool` into an isolated runner temp path and runs `validate`.
 
 ```yaml
-- uses: munyaimanuwel/stackcontract/action@v0.1.3
+- uses: munyaimanuwel/stackcontract/action@v0.2.0
   with:
     contract: stackcontract.yml
     strict: 'true'
     environment: Development
-    version: '0.1.3'
+    version: '0.2.0'
 ```
 
 ## Sponsors / Pro

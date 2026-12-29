@@ -1,6 +1,5 @@
 using System.Text;
 using YamlDotNet.Core;
-using YamlDotNet.Core.Events;
 using YamlDotNet.Serialization;
 using YamlDotNet.Serialization.NamingConventions;
 
@@ -39,7 +38,7 @@ public static class ContractLoader
             throw new InvalidOperationException($"Contract YAML exceeds maximum allowed size of {MaxBytes} bytes.");
 
         using var reader = new StringReader(yaml);
-        var parser = new SafeParser(new Parser(reader), NestingLimit, MaxParsingEvents);
+        var parser = new SafeParser(new Parser(reader), NestingLimit, MaxParsingEvents, allowAliases: false);
         var doc = Deserializer.Deserialize<ContractDocument?>(parser)
                   ?? throw new InvalidOperationException("Contract YAML deserialized to null.");
 
@@ -96,44 +95,5 @@ public static class ContractLoader
         var dir = Path.GetDirectoryName(path);
         if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
         File.WriteAllText(path, Serialize(doc));
-    }
-
-    private sealed class SafeParser : IParser
-    {
-        private readonly IParser _inner;
-        private readonly int _maxDepth;
-        private readonly int _maxEvents;
-        private int _depth;
-        private int _events;
-
-        public SafeParser(IParser inner, int maxDepth, int maxEvents)
-        {
-            _inner = inner;
-            _maxDepth = maxDepth;
-            _maxEvents = maxEvents;
-        }
-
-        public ParsingEvent? Current => _inner.Current;
-
-        public bool MoveNext()
-        {
-            if (!_inner.MoveNext()) return false;
-
-            if (++_events > _maxEvents)
-                throw new InvalidOperationException($"YAML exceeds maximum allowed parsing events ({_maxEvents}).");
-
-            var current = _inner.Current;
-            if (current is AnchorAlias)
-                throw new InvalidOperationException("YAML aliases are not allowed in contract files.");
-
-            if (current is not null)
-            {
-                _depth += current.NestingIncrease;
-                if (_depth > _maxDepth)
-                    throw new InvalidOperationException($"YAML nesting depth exceeds limit ({_maxDepth}).");
-            }
-
-            return true;
-        }
     }
 }

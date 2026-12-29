@@ -29,6 +29,20 @@ public class AspNetCoreKeyCheckTests
     }
 
     [Fact]
+    public async Task Spaces_around_a_required_key_are_ignored()
+    {
+        var config = new TestConfiguration()
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["Db:Conn"] = "x" });
+
+        var host = new TestHostBuilder(config)
+            .UseStackContractKeyCheck(new[] { " Db:Conn " })
+            .Build();
+
+        await host.StartAsync();
+        await host.StopAsync();
+    }
+
+    [Fact]
     public async Task Double_underscore_key_satisfied_by_colon_in_memory_collection_passes()
     {
         // Regression guard for Finding #1: IConfiguration stores keys with ':' hierarchy separators,

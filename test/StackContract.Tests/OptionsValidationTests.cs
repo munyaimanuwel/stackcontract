@@ -525,4 +525,33 @@ public class OptionsValidationTests : IDisposable
         Assert.Contains("System.Text.StringBuilder", warning.Message);
         Assert.False(report.HasErrors);
     }
+
+    [Fact]
+    public void External_enums_are_keys_while_delegates_and_computed_properties_are_ignored()
+    {
+        WriteSampleAssembly();
+        var result = OptionsKeyExtractor.ExtractFromAssemblyDetailed(
+            Path.Combine(_dir, SampleAssemblyRelativePath),
+            new[] { "SampleOptions.ExternalEnumSettings" });
+
+        Assert.Equal(new[] { "ExternalEnumSettings__FailWith", "ExternalEnumSettings__MaybeFailWith" }, result.Keys);
+        Assert.Empty(result.Warnings);
+    }
+
+    [Fact]
+    public void Options_keys_with_empty_values_count_as_present()
+    {
+        WriteSampleAssembly();
+        WriteContract(
+            $"    assemblies:\n      - {SampleAssemblyRelativePath}\n    types:\n      - SampleOptions.CollectionSettings\n" +
+            "    required:\n      - Proxy__Suffix");
+        WriteAppSettings("""
+        {
+          "CollectionSettings": { "Tags": [], "AllowedHosts": [], "Headers": {}, "ReadOnlyList": [] },
+          "Proxy": { "Suffix": "" }
+        }
+        """);
+
+        Assert.Empty(Validate(strict: true).Findings);
+    }
 }

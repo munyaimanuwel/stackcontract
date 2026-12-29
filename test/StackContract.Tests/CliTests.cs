@@ -45,12 +45,12 @@ public class CliTests : IDisposable
     {
         var (code1, out1, err1) = RunCli(new[] { "version" });
         Assert.Equal(0, code1);
-        Assert.Equal("stackcontract 0.1.3", out1.Trim());
+        Assert.Equal("stackcontract 0.2.0", out1.Trim());
         Assert.Equal(string.Empty, err1);
 
         var (code2, out2, err2) = RunCli(new[] { "--version" });
         Assert.Equal(0, code2);
-        Assert.Equal("stackcontract 0.1.3", out2.Trim());
+        Assert.Equal("stackcontract 0.2.0", out2.Trim());
         Assert.Equal(string.Empty, err2);
     }
 
@@ -259,7 +259,20 @@ public class CliTests : IDisposable
         var result = RunCli(new[] { "init", "--compose", "compose.yml" }, dir);
 
         Assert.Equal(2, result.ExitCode);
-        Assert.False(string.IsNullOrWhiteSpace(result.StdErr));
+        Assert.Contains("compose.yml", result.StdErr);
+        Assert.False(File.Exists(Path.Combine(dir, "stackcontract.yml")));
+    }
+
+    [Fact]
+    public void Init_with_missing_override_fails_with_exit_2_without_writing_contract()
+    {
+        var dir = CreateTempDir();
+        File.WriteAllText(Path.Combine(dir, "compose.yml"), "services:\n  api:\n    image: alpine\n");
+
+        var result = RunCli(new[] { "init", "--compose", "compose.yml", "--override", "compose.overide.yml" }, dir);
+
+        Assert.Equal(2, result.ExitCode);
+        Assert.Contains("compose.overide.yml", result.StdErr);
         Assert.False(File.Exists(Path.Combine(dir, "stackcontract.yml")));
     }
 
@@ -283,7 +296,7 @@ public class CliTests : IDisposable
         Assert.True(proc.WaitForExit(15_000), "CLI subprocess timed out.");
 
         Assert.Equal(0, proc.ExitCode);
-        Assert.Equal("stackcontract 0.1.3", stdout.Trim());
+        Assert.Equal("stackcontract 0.2.0", stdout.Trim());
         Assert.Equal(string.Empty, stderr);
     }
 }

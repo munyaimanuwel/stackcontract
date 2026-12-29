@@ -8,13 +8,7 @@ namespace StackContract.Options;
 public sealed record OptionsExtractionResult(
     IReadOnlyList<string> Keys,
     IReadOnlyList<string> MissingTypes,
-    IReadOnlyList<string> Warnings)
-{
-    public OptionsExtractionResult(IReadOnlyList<string> Keys, IReadOnlyList<string> MissingTypes)
-        : this(Keys, MissingTypes, Array.Empty<string>())
-    {
-    }
-}
+    IReadOnlyList<string> Warnings);
 
 public static class OptionsKeyExtractor
 {
@@ -248,7 +242,9 @@ public static class OptionsKeyExtractor
                             break;
 
                         case TypeKind.Other:
-                            if (!string.IsNullOrEmpty(propType.FullName))
+                            if (!string.IsNullOrEmpty(propType.FullName) &&
+                                !IsFrameworkDelegate(propType.FullName) &&
+                                HasEffectivePublicSetter(reader, currentDef, propName, getter, accessors))
                             {
                                 var msg = $"Property '{Section(section, propName)}' uses external type '{propType.FullName}' and could not be reflected from this assembly.";
                                 if (warningSeen.Add(msg))
@@ -266,6 +262,10 @@ public static class OptionsKeyExtractor
             seen.Remove(typeHandle);
         }
     }
+
+    /// <summary>Delegates are set in code, never bound from configuration.</summary>
+    private static bool IsFrameworkDelegate(string fullName) =>
+        fullName.Split('`')[0] is "System.Func" or "System.Action" or "System.Predicate" or "System.EventHandler";
 
     private static bool HasEffectivePublicSetter(
         MetadataReader reader,
@@ -565,6 +565,10 @@ public static class OptionsKeyExtractor
 
             if (KnownCollectionTypes.Contains(fullName))
                 return new TypeInfo(TypeKind.Collection, fullName, shortName);
+
+            // Metadata does not say whether an external value type is an enum, but in options it almost always is.
+            if (rawTypeKind == (byte)SignatureTypeKind.ValueType)
+                return new TypeInfo(TypeKind.Scalar, fullName, shortName);
 
             return new TypeInfo(TypeKind.Other, fullName, shortName);
         }

@@ -395,7 +395,7 @@ public sealed class ContractValidator
                 if (File.Exists(envPath))
                 {
                     currentRel = envRel;
-                    cfg = AppSettingsParser.Merge(cfg, AppSettingsParser.ParseFile(envPath));
+                    cfg = AppSettingsParser.ParseFile(envPath, cfg);
                     sourceLabel = baseExists ? $"{fileRel}, {envRel}" : envRel;
                 }
             }
@@ -568,7 +568,8 @@ public sealed class ContractValidator
         var resolvable = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         if (loadedAppSettings?.File is not null)
         {
-            foreach (var path in loadedAppSettings.File.Paths)
+            // An empty list or string is a valid option value, so blank paths resolve too.
+            foreach (var path in loadedAppSettings.File.Paths.Concat(loadedAppSettings.File.BlankPaths))
                 AddResolvableKey(resolvable, path);
         }
 
