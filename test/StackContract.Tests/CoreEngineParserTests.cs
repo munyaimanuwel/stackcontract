@@ -385,6 +385,160 @@ public class CoreEngineParserTests : IDisposable
         Assert.Equal(2, parsed.Paths.Count);
     }
 
+    [Fact]
+    public void AppSettingsParser_skips_null_empty_whitespace_and_empty_array_values()
+    {
+        const string json = """
+        {
+          "NullVal": null,
+          "EmptyStr": "",
+          "WhitespaceStr": "   \t  ",
+          "EmptyArr": [],
+          "EmptyObj": {},
+          "ArrayOfEmpties": ["", "  ", null],
+          "Nested": {
+            "Blank": "",
+            "Valid": "ok"
+          },
+          "FalseBool": false,
+          "ZeroNum": 0,
+          "ValidArr": ["item"]
+        }
+        """;
+
+        var parsed = AppSettingsParser.Parse(json);
+
+        Assert.DoesNotContain("NullVal", parsed.Paths);
+        Assert.DoesNotContain("EmptyStr", parsed.Paths);
+        Assert.DoesNotContain("WhitespaceStr", parsed.Paths);
+        Assert.DoesNotContain("EmptyArr", parsed.Paths);
+        Assert.DoesNotContain("EmptyObj", parsed.Paths);
+        Assert.DoesNotContain("ArrayOfEmpties", parsed.Paths);
+        Assert.DoesNotContain("Nested:Blank", parsed.Paths);
+
+        Assert.Contains("Nested:Valid", parsed.Paths);
+        Assert.Contains("FalseBool", parsed.Paths);
+        Assert.Contains("ZeroNum", parsed.Paths);
+        Assert.Contains("ValidArr", parsed.Paths);
+        Assert.Equal(4, parsed.Paths.Count);
+    }
+
+    [Fact]
+    public void ContractValidator_treats_empty_null_and_empty_array_appsettings_as_missing()
+    {
+        var dir = CreateTempDir();
+        File.WriteAllText(
+            Path.Combine(dir, "appsettings.json"),
+            """{"Db":{"Conn":""},"Cache":{"Host":"   "},"Auth":{"Key":null},"Tags":[]}""");
+        File.WriteAllText(
+            Path.Combine(dir, "stackcontract.yml"),
+            "version: 1\n" +
+            "project: {}\n" +
+            "config:\n" +
+            "  file: appsettings.json\n" +
+            "rules:\n" +
+            "  config:\n" +
+            "    required:\n" +
+            "      - Db:Conn\n" +
+            "      - Cache:Host\n" +
+            "      - Auth:Key\n" +
+            "      - Tags\n");
+
+        var report = new ContractValidator().Validate(new ValidationOptions
+        {
+            WorkingDirectory = dir,
+            ContractPath = "stackcontract.yml"
+        });
+
+        Assert.Equal(4, report.Findings.Count(f => f.Code == FindingCodes.ConfigPathMissing));
+        Assert.True(report.HasErrors);
+    }
+
+    [Fact]
+    public void ContractValidator_rejects_unknown_yaml_key_and_unknown_severity_with_CONTRACT_INVALID()
+    {
+        var dir = CreateTempDir();
+        File.WriteAllText(
+            Path.Combine(dir, "stackcontract.yml"),
+            "version: 1\n" +
+            "sevirty:\n" +
+            "  missing_service: warn\n");
+
+        var unknownKeyReport = new ContractValidator().Validate(new ValidationOptions
+        {
+            WorkingDirectory = dir,
+            ContractPath = "stackcontract.yml"
+        });
+        var unknownKeyFinding = Assert.Single(unknownKeyReport.Findings, f => f.Code == FindingCodes.ContractInvalid);
+        Assert.Contains("sevirty", unknownKeyFinding.Message);
+
+        File.WriteAllText(
+            Path.Combine(dir, "stackcontract.yml"),
+            "version: 1\n" +
+            "rules:\n" +
+            "  service:\n" +
+            "    required: [api]\n");
+
+        var nestedTypoReport = new ContractValidator().Validate(new ValidationOptions
+        {
+            WorkingDirectory = dir,
+            ContractPath = "stackcontract.yml"
+        });
+        var nestedTypoFinding = Assert.Single(nestedTypoReport.Findings, f => f.Code == FindingCodes.ContractInvalid);
+        Assert.Contains("service", nestedTypoFinding.Message);
+
+        File.WriteAllText(
+            Path.Combine(dir, "stackcontract.yml"),
+            "version: 1\n" +
+            "severity:\n" +
+            "  missing_service: fatal\n");
+
+        var badSeverityReport = new ContractValidator().Validate(new ValidationOptions
+        {
+            WorkingDirectory = dir,
+            ContractPath = "stackcontract.yml"
+        });
+        var badSeverityFinding = Assert.Single(badSeverityReport.Findings, f => f.Code == FindingCodes.ContractInvalid);
+        Assert.Contains("fatal", badSeverityFinding.Message);
+    }
+
+    [Fact]
+    public void ContractValidator_missing_declared_override_emits_COMPOSE_PARSE_error()
+    {
+        var dir = CreateTempDir();
+        File.WriteAllText(Path.Combine(dir, "compose.yml"), "services:\n  api:\n    image: alpine\n");
+        File.WriteAllText(
+            Path.Combine(dir, "stackcontract.yml"),
+            "version: 1\n" +
+            "project:\n" +
+            "  compose: compose.yml\n" +
+            "  override: compose.override.yml\n" +
+            "rules:\n" +
+            "  services:\n" +
+            "    required: [api]\n");
+
+        var report = new ContractValidator().Validate(new ValidationOptions
+        {
+            WorkingDirectory = dir,
+            ContractPath = "stackcontract.yml"
+        });
+
+        var finding = Assert.Single(report.Findings, f => f.Code == FindingCodes.ComposeParse);
+        Assert.Equal(Severity.Error, finding.Severity);
+        Assert.Contains("compose.override.yml", finding.Message);
+        Assert.DoesNotContain(report.Findings, f => f.Code == FindingCodes.SvcMissing);
+    }
+
+    [Fact]
+    public void ComposeParser_enforces_nesting_depth_limit()
+    {
+        var deep = string.Concat(Enumerable.Repeat("[", 70)) + "1" + string.Concat(Enumerable.Repeat("]", 70));
+        var yaml = "services:\n  api:\n    environment: " + deep + "\n";
+
+        var ex = Assert.Throws<InvalidOperationException>(() => ComposeParser.Parse(yaml));
+        Assert.Contains("nesting depth", ex.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
     // -----------------------------------------------------------------------
     // ComposeParser & ComposeModel
     // -----------------------------------------------------------------------
@@ -510,7 +664,7 @@ public class CoreEngineParserTests : IDisposable
     }
 
     [Fact]
-    public void SeverityParser_parses_known_values_and_falls_back_for_unknown_or_blank()
+    public void SeverityParser_parses_known_values_falls_back_for_blank_and_rejects_unknown()
     {
         Assert.Equal(Severity.Error, SeverityParser.Parse("error", Severity.Info));
         Assert.Equal(Severity.Error, SeverityParser.Parse("  ERROR  ", Severity.Info));
@@ -519,7 +673,8 @@ public class CoreEngineParserTests : IDisposable
         Assert.Equal(Severity.Info, SeverityParser.Parse("INFO", Severity.Error));
         Assert.Equal(Severity.Warn, SeverityParser.Parse(null, Severity.Warn));
         Assert.Equal(Severity.Info, SeverityParser.Parse("   ", Severity.Info));
-        Assert.Equal(Severity.Error, SeverityParser.Parse("bogus", Severity.Error));
+        var ex = Assert.Throws<InvalidOperationException>(() => SeverityParser.Parse("bogus", Severity.Error));
+        Assert.Contains("bogus", ex.Message);
     }
 
     [Fact]

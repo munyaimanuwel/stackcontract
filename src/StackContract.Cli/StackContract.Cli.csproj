@@ -2,7 +2,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\StackContract.Engine\StackContract.Engine.csproj" />
-    <ProjectReference Include="..\StackContract.Core\StackContract.Core.csproj" />
   </ItemGroup>
 
   <ItemGroup>

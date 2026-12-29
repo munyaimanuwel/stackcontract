@@ -165,8 +165,17 @@ public sealed class ContractValidator
                         return null;
                     }
 
-                    if (File.Exists(overPath))
-                        over = ComposeParser.ParseFile(overPath);
+                    if (!File.Exists(overPath))
+                    {
+                        report.Findings.Add(new Finding(
+                            FindingCodes.ComposeParse,
+                            Severity.Error,
+                            $"Compose override file not found: {overRel}",
+                            overRel));
+                        return null;
+                    }
+
+                    over = ComposeParser.ParseFile(overPath);
                 }
                 merged = ComposeParser.Merge(main, over);
             }
@@ -183,9 +192,15 @@ public sealed class ContractValidator
         foreach (var name in requiredServices)
         {
             if (!merged.Services.TryGetValue(name, out var svcDef))
+            {
                 report.Findings.Add(new Finding(FindingCodes.SvcMissing, missingSev, $"Required service '{name}' is missing from compose.", composeRel));
-            else if (svcDef.GetProfiles().Count > 0 && !svcDef.GetProfiles().Overlaps(activeProfiles))
-                report.Findings.Add(new Finding(FindingCodes.SvcMissing, missingSev, $"Required service '{name}' is not active for profile(s): {string.Join(',', activeProfiles)}.", composeRel));
+            }
+            else
+            {
+                var svcProfiles = svcDef.GetProfiles();
+                if (svcProfiles.Count > 0 && !svcProfiles.Overlaps(activeProfiles))
+                    report.Findings.Add(new Finding(FindingCodes.SvcMissing, missingSev, $"Required service '{name}' is not active for profile(s): {string.Join(',', activeProfiles)}.", composeRel));
+            }
         }
 
         return merged;
@@ -349,10 +364,10 @@ public sealed class ContractValidator
             return new LoadedAppSettings(null, fileRel, ParseFailed: true);
         }
 
-        if (!File.Exists(basePath))
+        var baseExists = File.Exists(basePath);
+        if (!baseExists && emitMissingBaseAsError)
         {
-            if (emitMissingBaseAsError)
-                report.Findings.Add(new Finding(FindingCodes.ConfigParse, Severity.Error, $"Configuration file not found: {fileRel}", fileRel));
+            report.Findings.Add(new Finding(FindingCodes.ConfigParse, Severity.Error, $"Configuration file not found: {fileRel}", fileRel));
             return new LoadedAppSettings(null, fileRel, ParseFailed: false);
         }
 
@@ -360,7 +375,7 @@ public sealed class ContractValidator
         var sourceLabel = fileRel;
         try
         {
-            var cfg = AppSettingsParser.ParseFile(basePath);
+            var cfg = baseExists ? AppSettingsParser.ParseFile(basePath) : new AppSettingsFile();
             var envName = options.Environment ?? contract.Config?.Environment;
             if (!string.IsNullOrWhiteSpace(envName))
             {
@@ -381,7 +396,7 @@ public sealed class ContractValidator
                 {
                     currentRel = envRel;
                     cfg = AppSettingsParser.Merge(cfg, AppSettingsParser.ParseFile(envPath));
-                    sourceLabel = $"{fileRel}, {envRel}";
+                    sourceLabel = baseExists ? $"{fileRel}, {envRel}" : envRel;
                 }
             }
 
@@ -504,6 +519,15 @@ public sealed class ContractValidator
                         foundTypes.Add(typeName);
             }
 
+            foreach (var warning in extracted.Warnings)
+            {
+                report.Findings.Add(new Finding(
+                    FindingCodes.OptionsReflection,
+                    reflSev,
+                    warning,
+                    asmRel));
+            }
+
             foreach (var key in extracted.Keys)
             {
                 var norm = ConfigPath.Normalize(key);
@@ -530,8 +554,13 @@ public sealed class ContractValidator
         foreach (var key in rules.Required)
         {
             var norm = ConfigPath.Normalize(key);
-            if (norm.Length > 0 && requiredNormalized.Add(norm))
-                requiredKeys.Add(key);
+            if (norm.Length > 0)
+            {
+                if (optionalNormalized.Remove(norm))
+                    optionalKeys.RemoveAll(k => string.Equals(ConfigPath.Normalize(k), norm, StringComparison.OrdinalIgnoreCase));
+                if (requiredNormalized.Add(norm))
+                    requiredKeys.Add(key);
+            }
         }
 
         if (requiredKeys.Count == 0 && optionalKeys.Count == 0) return;

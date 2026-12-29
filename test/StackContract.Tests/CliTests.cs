@@ -251,6 +251,19 @@ public class CliTests : IDisposable
     }
 
     [Fact]
+    public void Init_with_broken_compose_yaml_fails_with_exit_2_without_writing_contract()
+    {
+        var dir = CreateTempDir();
+        File.WriteAllText(Path.Combine(dir, "compose.yml"), "services: [unclosed: yaml");
+
+        var result = RunCli(new[] { "init", "--compose", "compose.yml" }, dir);
+
+        Assert.Equal(2, result.ExitCode);
+        Assert.False(string.IsNullOrWhiteSpace(result.StdErr));
+        Assert.False(File.Exists(Path.Combine(dir, "stackcontract.yml")));
+    }
+
+    [Fact]
     public void Cli_subprocess_smoke_test_prints_version_and_exits_0()
     {
         var cliDll = Path.Combine(AppContext.BaseDirectory, "StackContract.Cli.dll");

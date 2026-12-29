@@ -10,7 +10,7 @@ public static class SeverityParser
             "error" => Severity.Error,
             "warn" or "warning" => Severity.Warn,
             "info" => Severity.Info,
-            _ => fallback
+            _ => throw new InvalidOperationException($"Invalid severity value '{value}'. Expected 'error', 'warn', 'warning', or 'info'.")
         };
     }
 }

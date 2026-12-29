@@ -148,3 +148,9 @@ public sealed class DerivedSettings : BaseSettings
     public string DerivedKey { get; set; } = "";
     public override string OverriddenKey => "computed-with-base-setter";
 }
+
+/// <summary>Explicit-type fixture holding an external complex type for OPTIONS_REFLECTION warning tests.</summary>
+public sealed class ExternalTypeSettings
+{
+    public System.Text.StringBuilder? Builder { get; set; }
+}

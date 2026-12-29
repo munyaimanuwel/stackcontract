@@ -38,7 +38,7 @@ public static class AppSettingsParser
     {
         if (element.ValueKind != JsonValueKind.Object)
         {
-            if (prefix.Length > 0) paths.Add(prefix);
+            if (prefix.Length > 0 && HasNonEmptyValue(element)) paths.Add(prefix);
             return;
         }
 
@@ -47,8 +47,17 @@ public static class AppSettingsParser
             var path = prefix.Length == 0 ? property.Name : prefix + ":" + property.Name;
             if (property.Value.ValueKind == JsonValueKind.Object)
                 Walk(property.Value, path, paths);
-            else
+            else if (HasNonEmptyValue(property.Value))
                 paths.Add(path);
         }
     }
+
+    private static bool HasNonEmptyValue(JsonElement element) => element.ValueKind switch
+    {
+        JsonValueKind.Null or JsonValueKind.Undefined => false,
+        JsonValueKind.String => !string.IsNullOrWhiteSpace(element.GetString()),
+        JsonValueKind.Array => element.EnumerateArray().Any(HasNonEmptyValue),
+        JsonValueKind.Object => element.EnumerateObject().Any(p => HasNonEmptyValue(p.Value)),
+        _ => true
+    };
 }

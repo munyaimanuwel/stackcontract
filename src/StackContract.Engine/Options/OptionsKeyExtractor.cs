@@ -7,7 +7,14 @@ namespace StackContract.Options;
 
 public sealed record OptionsExtractionResult(
     IReadOnlyList<string> Keys,
-    IReadOnlyList<string> MissingTypes);
+    IReadOnlyList<string> MissingTypes,
+    IReadOnlyList<string> Warnings)
+{
+    public OptionsExtractionResult(IReadOnlyList<string> Keys, IReadOnlyList<string> MissingTypes)
+        : this(Keys, MissingTypes, Array.Empty<string>())
+    {
+    }
+}
 
 public static class OptionsKeyExtractor
 {
@@ -142,7 +149,7 @@ public static class OptionsKeyExtractor
                 byFullName[GetFullName(reader, td)] = handle;
             }
 
-            var missingSeen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var missingSeen = new HashSet<string>(StringComparer.Ordinal);
             foreach (var requested in named)
             {
                 if (byFullName.TryGetValue(requested, out var handle))
@@ -167,12 +174,15 @@ public static class OptionsKeyExtractor
 
         var keys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var seen = new HashSet<TypeDefinitionHandle>();
+        var warnings = new List<string>();
+        var warningSeen = new HashSet<string>(StringComparer.Ordinal);
         foreach (var typeHandle in targetTypes)
-            Collect(reader, typeHandle, prefix: null, keys, seen, depth: 0);
+            Collect(reader, typeHandle, prefix: null, keys, seen, warnings, warningSeen, depth: 0);
 
         return new OptionsExtractionResult(
             keys.OrderBy(k => k, StringComparer.OrdinalIgnoreCase).ToList(),
-            missingTypes);
+            missingTypes,
+            warnings);
     }
 
     private static void Collect(
@@ -181,6 +191,8 @@ public static class OptionsKeyExtractor
         string? prefix,
         HashSet<string> keys,
         HashSet<TypeDefinitionHandle> seen,
+        List<string> warnings,
+        HashSet<string> warningSeen,
         int depth)
     {
         if (depth > MaxDepth || !seen.Add(typeHandle)) return;
@@ -232,7 +244,16 @@ public static class OptionsKeyExtractor
 
                         case TypeKind.SameAssemblyType:
                             if (!propType.DefinitionHandle.IsNil && IsBindableComplexType(reader, propType.DefinitionHandle))
-                                Collect(reader, propType.DefinitionHandle, Section(section, propName), keys, seen, depth + 1);
+                                Collect(reader, propType.DefinitionHandle, Section(section, propName), keys, seen, warnings, warningSeen, depth + 1);
+                            break;
+
+                        case TypeKind.Other:
+                            if (!string.IsNullOrEmpty(propType.FullName))
+                            {
+                                var msg = $"Property '{Section(section, propName)}' uses external type '{propType.FullName}' and could not be reflected from this assembly.";
+                                if (warningSeen.Add(msg))
+                                    warnings.Add(msg);
+                            }
                             break;
                     }
                 }

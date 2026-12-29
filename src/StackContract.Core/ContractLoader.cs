@@ -15,7 +15,6 @@ public static class ContractLoader
     private static readonly IDeserializer Deserializer = new DeserializerBuilder()
         .WithNamingConvention(UnderscoredNamingConvention.Instance)
         .WithMaximumRecursion(NestingLimit)
-        .IgnoreUnmatchedProperties()
         .Build();
 
     private static readonly ISerializer Serializer = new SerializerBuilder()
@@ -64,6 +63,15 @@ public static class ContractLoader
         doc.Rules.Options.Required ??= new();
         doc.Rules.Options.Optional ??= new();
         doc.Severity ??= new();
+        SeverityParser.Parse(doc.Severity.MissingService, Severity.Error);
+        SeverityParser.Parse(doc.Severity.MissingEnvRequired, Severity.Error);
+        SeverityParser.Parse(doc.Severity.MissingEnvOptional, Severity.Warn);
+        SeverityParser.Parse(doc.Severity.UnknownEnvInExample, Severity.Warn);
+        SeverityParser.Parse(doc.Severity.MissingConfigRequired, Severity.Error);
+        SeverityParser.Parse(doc.Severity.MissingConfigOptional, Severity.Warn);
+        SeverityParser.Parse(doc.Severity.MissingOptionsRequired, Severity.Error);
+        SeverityParser.Parse(doc.Severity.MissingOptionsOptional, Severity.Warn);
+        SeverityParser.Parse(doc.Severity.OptionsReflection, Severity.Warn);
 
         var profiles = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
         if (doc.Profiles is not null)

@@ -75,7 +75,7 @@ internal sealed class StackContractKeyCheckService : IHostedLifecycleService
             {
                 if (string.IsNullOrWhiteSpace(key)) continue;
 
-                var norm = key.Replace("__", ":");
+                var norm = key.Replace("__", ":").Trim();
                 if (!HasNonEmptyValue(_config.GetSection(norm)) && seen.Add(norm))
                 {
                     missing.Add(key);

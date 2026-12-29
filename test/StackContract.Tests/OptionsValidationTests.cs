@@ -468,4 +468,61 @@ public class OptionsValidationTests : IDisposable
         Assert.DoesNotContain(keys, k => k.Contains("AbstractIgnored", StringComparison.OrdinalIgnoreCase));
         Assert.DoesNotContain(keys, k => k.Contains("InternalIgnored", StringComparison.OrdinalIgnoreCase));
     }
+
+    [Fact]
+    public void Missing_base_appsettings_still_loads_environment_overlay_for_options_only_contracts()
+    {
+        WriteSampleAssembly();
+        WriteContract($"    assemblies:\n      - {SampleAssemblyRelativePath}\n    types:\n      - SampleOptions.FeatureFlagsOptions");
+        // Intentionally do NOT write base appsettings.json; only write Development overlay.
+        WriteAppSettings("""{"FeatureFlags": {"EnableBeta": true}}""", "appsettings.Development.json");
+
+        var report = Validate(environment: "Development");
+
+        Assert.DoesNotContain(report.Findings, f => f.Code == FindingCodes.OptionsKeyMissing);
+        Assert.DoesNotContain(report.Findings, f => f.Code == FindingCodes.ConfigParse);
+        Assert.False(report.HasErrors, ReportFormatter.FormatText(report));
+    }
+
+    [Fact]
+    public void Duplicate_key_in_required_and_optional_emits_only_one_required_finding()
+    {
+        WriteContract("    required:\n      - Telemetry__ApiKey\n    optional:\n      - Telemetry:ApiKey");
+        WriteAppSettings("{}");
+
+        var report = Validate();
+
+        var finding = Assert.Single(report.Findings);
+        Assert.Equal(FindingCodes.OptionsKeyMissing, finding.Code);
+        Assert.Equal(Severity.Error, finding.Severity);
+        Assert.Contains("Telemetry__ApiKey", finding.Message);
+    }
+
+    [Fact]
+    public void Case_variant_missing_type_names_stay_distinct()
+    {
+        WriteSampleAssembly();
+        var result = OptionsKeyExtractor.ExtractFromAssemblyDetailed(
+            Path.Combine(_dir, SampleAssemblyRelativePath),
+            new[] { "SampleOptions.MissingType", "SampleOptions.missingtype" });
+
+        Assert.Equal(2, result.MissingTypes.Count);
+        Assert.Contains("SampleOptions.MissingType", result.MissingTypes);
+        Assert.Contains("SampleOptions.missingtype", result.MissingTypes);
+    }
+
+    [Fact]
+    public void External_complex_property_emits_OPTIONS_REFLECTION_warning()
+    {
+        WriteSampleAssembly();
+        WriteContract($"    assemblies:\n      - {SampleAssemblyRelativePath}\n    types:\n      - SampleOptions.ExternalTypeSettings");
+        WriteAppSettings("{}");
+
+        var report = Validate();
+
+        var warning = Assert.Single(report.Findings, f => f.Code == FindingCodes.OptionsReflection);
+        Assert.Equal(Severity.Warn, warning.Severity);
+        Assert.Contains("System.Text.StringBuilder", warning.Message);
+        Assert.False(report.HasErrors);
+    }
 }

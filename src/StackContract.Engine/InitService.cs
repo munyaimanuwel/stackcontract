@@ -90,46 +90,39 @@ public sealed class InitService
 
     private static void ExtractFromCompose(ContractDocument doc, string workingDirectory, string composeRel, string? overridePath)
     {
-        try
+        var main = ComposeParser.ParseFile(Path.Combine(workingDirectory, composeRel));
+        ComposeFile? over = null;
+        if (!string.IsNullOrWhiteSpace(overridePath))
         {
-            var main = ComposeParser.ParseFile(Path.Combine(workingDirectory, composeRel));
-            ComposeFile? over = null;
-            if (!string.IsNullOrWhiteSpace(overridePath))
-            {
-                var op = Path.Combine(workingDirectory, overridePath);
-                if (File.Exists(op)) over = ComposeParser.ParseFile(op);
-            }
-
-            var merged = ComposeParser.Merge(main, over);
-            foreach (var (name, svc) in merged.Services)
-            {
-                var profiles = svc.GetProfiles();
-                if (profiles.Count == 0)
-                {
-                    doc.Rules.Services.Required.Add(name);
-                }
-                else
-                {
-                    foreach (var p in profiles)
-                    {
-                        if (!doc.Profiles.TryGetValue(p, out var list))
-                        {
-                            list = new List<string>();
-                            doc.Profiles[p] = list;
-                        }
-                        if (!list.Contains(name, StringComparer.OrdinalIgnoreCase))
-                            list.Add(name);
-                    }
-                }
-
-                foreach (var key in svc.GetEnvKeys())
-                    if (!doc.Rules.Env.Required.Contains(key, StringComparer.OrdinalIgnoreCase))
-                        doc.Rules.Env.Required.Add(key);
-            }
+            var op = Path.Combine(workingDirectory, overridePath);
+            if (File.Exists(op)) over = ComposeParser.ParseFile(op);
         }
-        catch
+
+        var merged = ComposeParser.Merge(main, over);
+        foreach (var (name, svc) in merged.Services)
         {
-            // leave empty rules; validate will surface compose parse errors
+            var profiles = svc.GetProfiles();
+            if (profiles.Count == 0)
+            {
+                doc.Rules.Services.Required.Add(name);
+            }
+            else
+            {
+                foreach (var p in profiles)
+                {
+                    if (!doc.Profiles.TryGetValue(p, out var list))
+                    {
+                        list = new List<string>();
+                        doc.Profiles[p] = list;
+                    }
+                    if (!list.Contains(name, StringComparer.OrdinalIgnoreCase))
+                        list.Add(name);
+                }
+            }
+
+            foreach (var key in svc.GetEnvKeys())
+                if (!doc.Rules.Env.Required.Contains(key, StringComparer.OrdinalIgnoreCase))
+                    doc.Rules.Env.Required.Add(key);
         }
     }
 
