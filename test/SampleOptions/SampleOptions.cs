@@ -154,3 +154,13 @@ public sealed class ExternalTypeSettings
 {
     public System.Text.StringBuilder? Builder { get; set; }
 }
+
+/// <summary>External enums are keys; delegates and computed properties are neither keys nor warnings.</summary>
+public sealed class ExternalEnumSettings
+{
+    public HttpStatusCode FailWith { get; set; }
+    public HttpStatusCode? MaybeFailWith { get; set; }
+    public Func<int>? Hook { get; set; }
+    public Action? Callback { get; set; }
+    public System.Text.Encoding Encoding => System.Text.Encoding.UTF8;
+}

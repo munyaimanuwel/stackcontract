@@ -35,6 +35,13 @@ public sealed class InitService
             composeUsed = File.Exists(Path.Combine(workingDirectory, composeRel));
         }
 
+        if (!string.IsNullOrWhiteSpace(overridePath))
+        {
+            var overrideFull = Path.Combine(workingDirectory, overridePath);
+            if (!File.Exists(overrideFull))
+                throw new FileNotFoundException($"Compose override file not found: {overridePath}", overrideFull);
+        }
+
         string? appsettingsRel = appsettingsPath;
         bool appsettingsUsed;
         if (appsettingsPath is not null)
@@ -90,13 +97,10 @@ public sealed class InitService
 
     private static void ExtractFromCompose(ContractDocument doc, string workingDirectory, string composeRel, string? overridePath)
     {
-        var main = ComposeParser.ParseFile(Path.Combine(workingDirectory, composeRel));
-        ComposeFile? over = null;
-        if (!string.IsNullOrWhiteSpace(overridePath))
-        {
-            var op = Path.Combine(workingDirectory, overridePath);
-            if (File.Exists(op)) over = ComposeParser.ParseFile(op);
-        }
+        var main = ParseNamed(composeRel, () => ComposeParser.ParseFile(Path.Combine(workingDirectory, composeRel)));
+        var over = string.IsNullOrWhiteSpace(overridePath)
+            ? null
+            : ParseNamed(overridePath, () => ComposeParser.ParseFile(Path.Combine(workingDirectory, overridePath)));
 
         var merged = ComposeParser.Merge(main, over);
         foreach (var (name, svc) in merged.Services)
@@ -129,21 +133,33 @@ public sealed class InitService
     private static void ExtractFromAppSettings(ContractDocument doc, string workingDirectory, string appsettingsRel, string? environment)
     {
         var baseFull = Path.IsPathRooted(appsettingsRel) ? appsettingsRel : Path.Combine(workingDirectory, appsettingsRel);
-        var discovered = AppSettingsParser.ParseFile(baseFull);
+        var discovered = ParseNamed(appsettingsRel, () => AppSettingsParser.ParseFile(baseFull));
         if (!string.IsNullOrWhiteSpace(environment))
         {
             var envRel = Path.Combine(
                 Path.GetDirectoryName(appsettingsRel) ?? string.Empty,
                 Path.GetFileNameWithoutExtension(appsettingsRel) + "." + environment + Path.GetExtension(appsettingsRel));
             var envFull = Path.Combine(workingDirectory, envRel);
-            if (File.Exists(envFull))
-                discovered = AppSettingsParser.Merge(discovered, AppSettingsParser.ParseFile(envFull));
+            discovered = ParseNamed(envRel, () => AppSettingsParser.ParseFile(envFull, discovered));
         }
 
         foreach (var path in discovered.Paths)
             if (!doc.Rules.Config.Optional.Contains(path, StringComparer.OrdinalIgnoreCase) &&
                 !doc.Rules.Config.Required.Contains(path, StringComparer.OrdinalIgnoreCase))
                 doc.Rules.Config.Optional.Add(path);
+    }
+
+    /// <summary>Parser errors do not say which file they came from, so add its name.</summary>
+    private static T ParseNamed<T>(string file, Func<T> parse)
+    {
+        try
+        {
+            return parse();
+        }
+        catch (Exception ex)
+        {
+            throw new InvalidOperationException($"Failed to parse '{file}': {ex.Message}", ex);
+        }
     }
 
     private static void ExtractFromEnvExample(ContractDocument doc, string workingDirectory)

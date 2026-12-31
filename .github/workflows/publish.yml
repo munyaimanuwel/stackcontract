@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Git tag to pack and publish (e.g. v0.1.3)
+        description: Git tag to pack and publish (e.g. v0.2.0)
         required: true
         type: string
 
@@ -49,6 +49,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: refs/tags/${{ steps.tag.outputs.tag }}
+      - name: Check the action installs this version
+        env:
+          TAG_VER: ${{ steps.tag.outputs.version }}
+        run: |
+          grep -qF "default: '${TAG_VER}'" action/action.yml || {
+            echo "action/action.yml must default to version '${TAG_VER}'" >&2
+            exit 1
+          }
       - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
         with:
           dotnet-version: '8.0.x'

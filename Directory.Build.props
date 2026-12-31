@@ -6,7 +6,7 @@
     Do not re-add Version/Authors/RepositoryUrl/etc. to individual csproj files.
   -->
   <PropertyGroup>
-    <StackContractVersion>0.1.3</StackContractVersion>
+    <StackContractVersion>0.2.0</StackContractVersion>
   </PropertyGroup>
 
   <PropertyGroup>

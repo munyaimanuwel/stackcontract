@@ -1,6 +1,6 @@
 using System.Text;
+using StackContract.Core;
 using YamlDotNet.Core;
-using YamlDotNet.Core.Events;
 using YamlDotNet.Serialization;
 using YamlDotNet.Serialization.NamingConventions;
 
@@ -34,7 +34,9 @@ public static class ComposeParser
             throw new InvalidOperationException($"Compose YAML exceeds maximum allowed size of {MaxBytes} bytes.");
 
         using var reader = new StringReader(yaml);
-        var parser = new MergingParser(new DepthGuardParser(new Parser(reader), NestingLimit), MaxParsingEvents);
+        var parser = new MergingParser(
+            new SafeParser(new Parser(reader), NestingLimit, MaxParsingEvents, allowAliases: true),
+            MaxParsingEvents);
         var raw = Deserializer.Deserialize<Dictionary<object, object>?>(parser);
         var file = new ComposeFile();
         if (raw is null || !raw.TryGetValue("services", out var servicesObj) || servicesObj is not Dictionary<object, object> services)
@@ -103,34 +105,4 @@ public static class ComposeParser
 
     private static ComposeService Clone(ComposeService s) =>
         new() { Environment = s.Environment, Profiles = s.Profiles };
-
-    private sealed class DepthGuardParser : IParser
-    {
-        private readonly IParser _inner;
-        private readonly int _maxDepth;
-        private int _depth;
-
-        public DepthGuardParser(IParser inner, int maxDepth)
-        {
-            _inner = inner;
-            _maxDepth = maxDepth;
-        }
-
-        public ParsingEvent? Current => _inner.Current;
-
-        public bool MoveNext()
-        {
-            if (!_inner.MoveNext()) return false;
-
-            var current = _inner.Current;
-            if (current is not null)
-            {
-                _depth += current.NestingIncrease;
-                if (_depth > _maxDepth)
-                    throw new InvalidOperationException($"YAML nesting depth exceeds limit ({_maxDepth}).");
-            }
-
-            return true;
-        }
-    }
 }

@@ -423,6 +423,35 @@ public class CoreEngineParserTests : IDisposable
         Assert.Equal(4, parsed.Paths.Count);
     }
 
+    [Theory]
+    [InlineData("\"\"", true)]
+    [InlineData("null", true)]
+    [InlineData("\"y\"", false)]
+    public void Environment_overlay_that_blanks_a_required_value_is_reported(string overlayValue, bool missing)
+    {
+        var dir = CreateTempDir();
+        File.WriteAllText(Path.Combine(dir, "appsettings.json"), """{"Db":{"Conn":"x"},"Tags":["a"]}""");
+        // An empty list does not clear the base list in .NET configuration, so Tags must still pass.
+        File.WriteAllText(
+            Path.Combine(dir, "appsettings.Development.json"),
+            "{\"Db\":{\"Conn\":" + overlayValue + "},\"Tags\":[]}");
+        File.WriteAllText(
+            Path.Combine(dir, "stackcontract.yml"),
+            "version: 1\nrules:\n  config:\n    required: [\"Db:Conn\", Tags]\n");
+
+        var report = new ContractValidator().Validate(new ValidationOptions
+        {
+            WorkingDirectory = dir,
+            ContractPath = "stackcontract.yml",
+            Environment = "Development"
+        });
+
+        if (missing)
+            Assert.Contains("Db:Conn", Assert.Single(report.Findings).Message);
+        else
+            Assert.Empty(report.Findings);
+    }
+
     [Fact]
     public void ContractValidator_treats_empty_null_and_empty_array_appsettings_as_missing()
     {
