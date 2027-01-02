@@ -30,7 +30,7 @@ Checks are stricter, so an existing contract may need a small fix:
 ## 5-minute path (appsettings, no Docker)
 
 ```bash
-# requires .NET 8 SDK
+# requires .NET 10 SDK
 dotnet tool install -g stackcontract
 cd samples/aspnet-appsettings
 stackcontract validate --environment Development --strict
@@ -68,7 +68,7 @@ Finding codes: `SVC_MISSING`, `ENV_REQUIRED_MISSING`, `ENV_OPTIONAL_MISSING`, `E
 `init --options MyApp.dll` reflects your `*Options` types and records each binding key under `rules.options`. `validate` then requires every one of those keys to resolve from appsettings, `.env.example`, or the local env file. An empty list or string counts as present.
 
 ```
-stackcontract init --options ./bin/Release/net8.0/MyApp.dll
+stackcontract init --options ./bin/Release/net10.0/MyApp.dll
 stackcontract validate --strict
 ```
 
