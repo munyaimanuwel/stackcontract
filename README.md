@@ -2,9 +2,11 @@
 
 [![NuGet](https://img.shields.io/nuget/v/stackcontract.svg)](https://www.nuget.org/packages/stackcontract)
 
-Local-first **.NET stack/config contract checker**. Catch missing config paths, services, and env keys before runtime — **no Docker daemon required** for `validate`.
+Local-first **.NET stack/config contract checker**. Catch incomplete application setup before runtime by validating required Compose services, environment keys, ASP.NET configuration paths, and options-binding keys. `validate` requires **no Docker daemon**.
 
 Compose is **optional**. Plain C# / ASP.NET apps can validate against `appsettings.json` (+ `appsettings.{Environment}.json`) alone.
+
+StackContract provides a `stackcontract` CLI, an ASP.NET Core startup package, and a GitHub Action for CI. It is designed to run locally without network access and reports missing or invalid contract requirements before the application starts.
 
 Not affiliated with Docker, Inc. Referential mentions of Docker Compose describe the compose-file format this tool can also read.
 
